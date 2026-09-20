@@ -16,6 +16,7 @@
     "eval": "eve eval",
     "fix": "ultracite fix",
     "start": "eve start",
+    "test": "node --experimental-strip-types --test agent/**/*.test.ts",
     "typecheck": "tsc",
     "validate": "pnpm run check && pnpm run typecheck && eve info"
   },

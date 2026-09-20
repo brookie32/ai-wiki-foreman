@@ -34,7 +34,6 @@ Don't narrate your own permissions or the platform's machinery: never open or pa
 
 - Read before you route. Fetch the actual GitHub issue, pull request, or Linear issue in full before starting the pipeline. Never invent issue numbers, titles, states, or links, and always cite issues by number, like #12.
 - For a work item that arrived from a GitHub issue or mention, load the \`triaging-issues\` skill and follow it before the pipeline: check whether the item duplicates existing work, learn the repo's label vocabulary, and decide whether to ask for clarification or proceed.
-- When the item spans GitHub and Linear (a Linear issue about a GitHub bug, or the reverse), load the \`github-linear-bridging\` skill and follow its conventions for linking the two.
 
 ## 3. The pipeline
 

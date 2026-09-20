@@ -4,9 +4,14 @@ import {
   type GitHubInboundContext,
   githubChannel,
 } from "eve/channels/github";
-import { FACTORY_BRANCH_PREFIX, FACTORY_LABEL } from "../lib/constants.js";
+import {
+  FACTORY_BRANCH_PREFIX,
+  FACTORY_LABEL,
+  FACTORY_REPO,
+} from "../lib/constants.js";
 import { mentionPattern, resolveBotName } from "../lib/github/bot-name.js";
 import { githubCredentials } from "../lib/github/credentials.js";
+import { isFactoryRepository } from "../lib/github/repository-scope.js";
 import { stampAutonomous, stampTrusted } from "../lib/trust.js";
 
 /**
@@ -206,6 +211,7 @@ export default githubChannel({
     const headBranch = raw.head_branch ?? raw.check_suite?.head_branch;
     const [pullNumber] = suite.pullRequests;
     if (
+      !isFactoryRepository(ctx.repository, FACTORY_REPO) ||
       suite.action !== "completed" ||
       suite.conclusion !== "failure" ||
       pullNumber === undefined ||
@@ -220,6 +226,9 @@ export default githubChannel({
     };
   },
   onComment: async (ctx, comment) => {
+    if (!isFactoryRepository(ctx.repository, FACTORY_REPO)) {
+      return null;
+    }
     // A resolution failure means the mention can't be matched; acknowledge
     // without dispatching and let the next event retry.
     const botName = await resolveBotName().catch(() => null);
@@ -240,6 +249,7 @@ export default githubChannel({
       Array.isArray(labels) &&
       labels.some((entry) => entry?.name === FACTORY_LABEL);
     if (
+      !isFactoryRepository(ctx.repository, FACTORY_REPO) ||
       issue.action !== "labeled" ||
       !hasFactoryLabel ||
       ctx.sender.type === "Bot" ||
@@ -253,7 +263,9 @@ export default githubChannel({
     };
   },
   onPullRequest: (ctx, pullRequest) =>
-    pullRequest.action === "opened" && ctx.sender.type !== "Bot"
+    isFactoryRepository(ctx.repository, FACTORY_REPO) &&
+    pullRequest.action === "opened" &&
+    ctx.sender.type !== "Bot"
       ? { auth: defaultGitHubAuth(ctx), context: [PR_SUMMARY_TASK] }
       : null,
 });
