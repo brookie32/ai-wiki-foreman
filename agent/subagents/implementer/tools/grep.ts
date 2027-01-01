@@ -1,3 +1,6 @@
-import { defineGrepTool } from "eve/tools";
+import { defineTool } from "eve/tools";
+import grep from "../../../lib/grep-tool.js";
 
-export default defineGrepTool();
+export default defineTool({
+  ...grep,
+});

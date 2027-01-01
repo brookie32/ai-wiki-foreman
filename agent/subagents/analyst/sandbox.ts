@@ -1,5 +1,4 @@
-import { defineSandbox } from "eve/sandbox";
-import { vercel } from "eve/sandbox/vercel";
+import { DefaultSandbox, defineSandbox } from "eve/sandbox";
 import {
   FACTORY_SANDBOX_CREATE_OPTIONS,
   factoryBootstrap,
@@ -17,9 +16,16 @@ import {
  * template build; each session pays only a fetch to the current default
  * branch. The analyst only reads; its instructions forbid modification.
  */
-export default defineSandbox({
-  backend: vercel(FACTORY_SANDBOX_CREATE_OPTIONS),
-  bootstrap: factoryBootstrap,
-  onSession: factoryOnSession,
-  revalidationKey: factoryRevalidationKey,
+export const environment = DefaultSandbox.environment({
+  prepare: factoryBootstrap,
+  vercel: {
+    ...FACTORY_SANDBOX_CREATE_OPTIONS,
+    env: { FACTORY_REVALIDATION_KEY: factoryRevalidationKey() },
+  },
+});
+
+export default defineSandbox(async () => {
+  const sandbox = await environment.open();
+  await factoryOnSession(sandbox);
+  return sandbox;
 });

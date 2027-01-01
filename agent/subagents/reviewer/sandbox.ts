@@ -1,5 +1,4 @@
-import { defineSandbox } from "eve/sandbox";
-import { vercel } from "eve/sandbox/vercel";
+import { DefaultSandbox, defineSandbox } from "eve/sandbox";
 import {
   FACTORY_SANDBOX_CREATE_OPTIONS,
   factoryBootstrap,
@@ -18,9 +17,16 @@ import {
  * implementer is deliberate: the reviewer sees the pushed branch, not the
  * implementer's working state.
  */
-export default defineSandbox({
-  backend: vercel(FACTORY_SANDBOX_CREATE_OPTIONS),
-  bootstrap: factoryBootstrap,
-  onSession: factoryOnSession,
-  revalidationKey: factoryRevalidationKey,
+export const environment = DefaultSandbox.environment({
+  prepare: factoryBootstrap,
+  vercel: {
+    ...FACTORY_SANDBOX_CREATE_OPTIONS,
+    env: { FACTORY_REVALIDATION_KEY: factoryRevalidationKey() },
+  },
+});
+
+export default defineSandbox(async () => {
+  const sandbox = await environment.open();
+  await factoryOnSession(sandbox);
+  return sandbox;
 });
