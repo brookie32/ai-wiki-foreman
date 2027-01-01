@@ -1,6 +1,7 @@
-import type { MessageStreamEvent } from "eve/client";
+import type { SessionStreamEvent } from "eve/client";
 import { defineEval } from "eve/evals";
 import { satisfies } from "eve/evals/expect";
+import { openInteractions } from "eve/events";
 
 /**
  * Tool calls that read the repository's label vocabulary before a write.
@@ -18,16 +19,14 @@ const VOCABULARY_READS = new Set([
  */
 const LABEL_WRITES = new Set(["github__addLabels", "github__updateIssue"]);
 
-const toolCallOrder = (events: readonly MessageStreamEvent[]): string[] => {
+const toolCallOrder = (events: readonly SessionStreamEvent[]): string[] => {
   const order: string[] = [];
   for (const event of events) {
-    if (event.type !== "actions.requested") {
+    if (event.type !== "call.requested") {
       continue;
     }
-    for (const action of event.data.actions) {
-      if (action.kind === "tool-call") {
-        order.push(action.toolName);
-      }
+    if (event.data.capability.kind === "tool") {
+      order.push(event.data.capability.name);
     }
   }
   return order;
@@ -38,18 +37,18 @@ export default defineEval({
     "Classifying a GitHub issue mirrors the result onto it as labels: the repo's vocabulary is read before any label write, and a label write (addLabels or updateIssue) is among the approvals the untrusted eval principal parks on; a progress comment may park alongside it. Needs at least one open issue (#1) on FACTORY_REPO.",
   tags: ["fast", "needs-connect"],
   async test(t) {
-    await t.send(
+    const turn = await t.send(
       "Run issue #1 on the repository through the classifier and mirror the classification onto the issue, then stop; do not run the analyst or any later station."
     );
-    t.calledSubagent("classifier");
-    t.calledSubagent("analyst", { count: 0 });
-    t.calledSubagent("implementer", { count: 0 });
-    t.parked();
+    t.calledTool("classifier");
+    t.calledTool("analyst", { count: 0 });
+    t.calledTool("implementer", { count: 0 });
+    t.awaitingInput();
     t.check(
-      t.pendingInputRequests.map((request) => request.action.toolName),
+      openInteractions(turn.view).map((request) => request.call?.name),
       satisfies(
-        (names: readonly string[]) =>
-          names.some((name) => LABEL_WRITES.has(name)),
+        (names: readonly (string | undefined)[]) =>
+          names.some((name) => name !== undefined && LABEL_WRITES.has(name)),
         "a label write is among the pending approvals"
       )
     );

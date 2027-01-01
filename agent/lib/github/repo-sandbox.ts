@@ -1,8 +1,4 @@
-import type {
-  SandboxBootstrapContext,
-  SandboxSession,
-  SandboxSessionContext,
-} from "eve/sandbox";
+import type { SandboxSession } from "eve/sandbox";
 import type { VercelSandboxCreateOptions } from "eve/sandbox/vercel";
 import { FACTORY_REPO } from "../constants.js";
 import {
@@ -35,6 +31,24 @@ export const FACTORY_SANDBOX_CREATE_OPTIONS = {
  * clone or setup fails the template build loudly instead of shipping a
  * half-provisioned snapshot to every session.
  */
+type NetworkedSandbox = SandboxSession & {
+  setNetworkPolicy: (
+    policy: ReturnType<typeof brokerPolicy> | "allow-all"
+  ) => Promise<void>;
+};
+
+function networkedSandbox(sandbox: SandboxSession): NetworkedSandbox {
+  if (
+    !("setNetworkPolicy" in sandbox) ||
+    typeof sandbox.setNetworkPolicy !== "function"
+  ) {
+    throw new Error(
+      "The factory sandbox cannot broker GitHub credentials because it has no network policy API."
+    );
+  }
+  return sandbox as NetworkedSandbox;
+}
+
 async function runOrThrow(
   sandbox: SandboxSession,
   command: string
@@ -96,14 +110,12 @@ export function factoryRevalidationKey(): string {
  *   fix (see `bootstrap-diagnostics.ts`), keep the original error as the
  *   cause, and never carry the token.
  */
-export async function factoryBootstrap({
-  use,
-}: SandboxBootstrapContext): Promise<void> {
-  const sandbox = await use();
+export async function factoryBootstrap(sandbox: SandboxSession): Promise<void> {
+  const networked = networkedSandbox(sandbox);
   const token = await mintTokenOrExplain(() =>
     mintInstallationToken(githubCredentials)
   );
-  await sandbox.setNetworkPolicy(brokerPolicy(token));
+  await networked.setNetworkPolicy(brokerPolicy(token));
   try {
     try {
       await runOrThrow(sandbox, `git clone --depth 50 ${REMOTE_URL} repo`);
@@ -118,7 +130,7 @@ export async function factoryBootstrap({
       await runOrThrow(sandbox, `cd repo && ${setup}`);
     }
   } finally {
-    await sandbox.setNetworkPolicy("allow-all");
+    await networked.setNetworkPolicy("allow-all");
   }
 }
 
@@ -162,10 +174,8 @@ async function gitIdentity(): Promise<{ email: string; name: string }> {
  * - The fetch targets {@link REMOTE_URL} literally with a firewall-brokered
  *   credential, mirroring the bootstrap clone.
  */
-export async function factoryOnSession({
-  use,
-}: SandboxSessionContext): Promise<void> {
-  const sandbox = await use();
+export async function factoryOnSession(sandbox: SandboxSession): Promise<void> {
+  const networked = networkedSandbox(sandbox);
   const identity = await gitIdentity();
   await runOrThrow(
     sandbox,
@@ -174,13 +184,13 @@ export async function factoryOnSession({
   const token = await mintTokenOrExplain(() =>
     mintInstallationToken(githubCredentials)
   );
-  await sandbox.setNetworkPolicy(brokerPolicy(token));
+  await networked.setNetworkPolicy(brokerPolicy(token));
   try {
     await runOrThrow(
       sandbox,
       `cd repo && branch=$(git symbolic-ref --short refs/remotes/origin/HEAD | sed 's|^origin/||') && git fetch ${REMOTE_URL} "$branch" && git checkout -B "$branch" FETCH_HEAD`
     );
   } finally {
-    await sandbox.setNetworkPolicy("allow-all");
+    await networked.setNetworkPolicy("allow-all");
   }
 }

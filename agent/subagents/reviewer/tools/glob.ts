@@ -1,3 +1,6 @@
-import { defineGlobTool } from "eve/tools";
+import { defineTool } from "eve/tools";
+import { glob } from "eve/tools/glob";
 
-export default defineGlobTool();
+export default defineTool({
+  ...glob,
+});

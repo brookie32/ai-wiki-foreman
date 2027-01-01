@@ -11,7 +11,9 @@ import { MODELS } from "../../lib/models.js";
  * station's only side effect and it is inert by construction: feature
  * branches only (main and master are refused in code), the credential is
  * brokered at the sandbox firewall, and a branch alone can't merge. The pull
- * request is opened later by the orchestrator, after review.
+ * request is opened later by the orchestrator, after review. Hidden from the
+ * root model: the root calls the `implementer` workflow tool, which requests
+ * this station's structured output.
  */
 export default defineAgent({
   description:
@@ -23,77 +25,5 @@ export default defineAgent({
     "as one; on a revision run it also passes the existing branch and the reviewer's " +
     "findings.",
   model: MODELS.implementer,
-  outputSchema: {
-    additionalProperties: false,
-    properties: {
-      base: {
-        description:
-          "The branch the work is based on, normally the repository's default branch.",
-        type: "string",
-      },
-      branch: {
-        description: "The feature branch the work was committed and pushed to.",
-        type: "string",
-      },
-      change_summary: {
-        description: "What changed and why, per file.",
-        items: {
-          additionalProperties: false,
-          properties: {
-            change: {
-              description: "What changed in this file and why.",
-              type: "string",
-            },
-            path: { description: "The file path.", type: "string" },
-          },
-          required: ["path", "change"],
-          type: "object",
-        },
-        type: "array",
-      },
-      deviations: {
-        description:
-          "Departures from the plan, each with its reason; empty when the plan held.",
-        items: { type: "string" },
-        type: "array",
-      },
-      known_limitations: {
-        description: "Anything the reviewer should scrutinize.",
-        items: { type: "string" },
-        type: "array",
-      },
-      pushed: {
-        description:
-          "Whether push_branch succeeded; when false, the failure reason is in known_limitations.",
-        type: "boolean",
-      },
-      verification: {
-        description: "Commands run and what they produced, exactly.",
-        items: {
-          additionalProperties: false,
-          properties: {
-            command: { description: "The command as run.", type: "string" },
-            result: {
-              description:
-                "What it produced: pass/fail and the relevant output.",
-              type: "string",
-            },
-          },
-          required: ["command", "result"],
-          type: "object",
-        },
-        type: "array",
-      },
-    },
-    required: [
-      "branch",
-      "base",
-      "pushed",
-      "change_summary",
-      "verification",
-      "deviations",
-      "known_limitations",
-    ],
-    type: "object",
-  },
+  tool: false,
 });

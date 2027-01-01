@@ -11,7 +11,9 @@ import { MODELS } from "../../lib/models.js";
  * own checkout and judges the real diff against the analyst's acceptance
  * criteria; it never modifies code. Its verdict routes the pipeline: approve
  * ships a draft PR, request_changes loops back to the implementer (at most
- * twice), reject stops the line.
+ * twice), reject stops the line. Hidden from the root model: the root calls
+ * the `reviewer` workflow tool, which requests this station's structured
+ * output.
  */
 export default defineAgent({
   description:
@@ -22,58 +24,5 @@ export default defineAgent({
     "branch name, and the implementer's report in the message, plus an artifact id when " +
     "the analyst saved its full detail as one.",
   model: MODELS.reviewer,
-  outputSchema: {
-    additionalProperties: false,
-    properties: {
-      blocking_findings: {
-        description:
-          "Problems that block shipping: each names where it is, what is wrong, and why it matters.",
-        items: { type: "string" },
-        type: "array",
-      },
-      criteria_results: {
-        description:
-          "One entry per acceptance criterion from the analysis, judged individually.",
-        items: {
-          additionalProperties: false,
-          properties: {
-            criterion: {
-              description: "The acceptance criterion, verbatim.",
-              type: "string",
-            },
-            evidence: {
-              description:
-                "What in the diff or verification output shows it passing or failing.",
-              type: "string",
-            },
-            pass: { type: "boolean" },
-          },
-          required: ["criterion", "pass", "evidence"],
-          type: "object",
-        },
-        type: "array",
-      },
-      suggestions: {
-        description: "Advisory notes that do not block shipping.",
-        items: { type: "string" },
-        type: "array",
-      },
-      summary: {
-        description: "One paragraph: the verdict and what drove it.",
-        type: "string",
-      },
-      verdict: {
-        enum: ["approve", "request_changes", "reject"],
-        type: "string",
-      },
-    },
-    required: [
-      "verdict",
-      "criteria_results",
-      "blocking_findings",
-      "suggestions",
-      "summary",
-    ],
-    type: "object",
-  },
+  tool: false,
 });
